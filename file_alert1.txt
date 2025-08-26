@@ -1,0 +1,67 @@
+import os
+import time
+import smtplib
+from email.mime.text import MIMEText
+
+# === Configuration ===
+FOLDER_TO_WATCH = r"C:\\"  # Entire C drive
+CHECK_INTERVAL = 10  # seconds
+ALLOWED_EXTENSIONS = [".txt", ".exe", ".bat", ".py", ".docx", ".xlsx", ".pdf", ".csv"]
+EXCLUDED_PATHS = ["AppData", "Temp", "~$", "$", "Recycle.Bin", "Edge", "Windows", "Cache"]
+ALREADY_ALERTED = set()  # Tracks files already alerted
+
+
+# === Email Settings ===
+sender_email = "amitmourya8298@gmail.com"
+sender_password = "tqnc dwjp rbcl cxbg"  # Gmail App Password
+receiver_email = "amitmourya8298@gmail.com"
+smtp_server = "smtp.gmail.com"
+smtp_port = 587
+
+def send_email_alert(file_path):
+    subject = "🚨 File Created Alert"
+    body = f"New file detected: {file_path}"
+    msg = MIMEText(body)
+    msg["Subject"] = subject
+    msg["From"] = sender_email
+    msg["To"] = receiver_email
+
+    try:
+        with smtplib.SMTP(smtp_server, smtp_port) as smtp:
+            smtp.starttls()
+            smtp.login(sender_email, sender_password)
+            smtp.send_message(msg)
+            print(f"[+] Email alert sent: {file_path}")
+    except Exception as e:
+        print(f"[!] Failed to send email: {e}")
+
+def scan_files(path):
+    found_files = set()
+    for root, _, files in os.walk(path):
+        # Skip unwanted folders
+        if any(excluded.lower() in root.lower() for excluded in EXCLUDED_PATHS):
+            continue
+        for file in files:
+            if os.path.splitext(file)[1].lower() in ALLOWED_EXTENSIONS:
+                full_path = os.path.join(root, file)
+                found_files.add(full_path)
+    return found_files
+
+def main():
+    print(f"[*] Monitoring: {FOLDER_TO_WATCH}")
+    known_files = scan_files(FOLDER_TO_WATCH)
+
+    while True:
+        time.sleep(CHECK_INTERVAL)
+        current_files = scan_files(FOLDER_TO_WATCH)
+        new_files = current_files - known_files
+
+        for file_path in new_files:
+            if file_path not in ALREADY_ALERTED:
+                send_email_alert(file_path)
+                ALREADY_ALERTED.add(file_path)
+
+        known_files = current_files
+
+if __name__ == "__main__":
+    main()
